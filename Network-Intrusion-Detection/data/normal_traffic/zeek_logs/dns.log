@@ -1,0 +1,13 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	dns
+#open	2026-11-28-17-26-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	trans_id	rtt	query	qclass	qclass_name	qtype	qtype_name	rcode	rcode_name	AA	TC	RD	RA	Z	answers	TTLs	rejected
+#types	time	string	addr	port	addr	port	enum	count	interval	string	count	string	count	string	count	string	bool	bool	bool	bool	count	vector[string]	vector[interval]	bool
+1795903942.847377	CFUEHQRzNsUKFbGY7	192.168.1.100	23154	8.8.8.8	53	udp	0	-	google.com	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F
+1795903944.847377	C667iP3cnsyFNDYzl3	192.168.1.100	54340	8.8.8.8	53	udp	0	-	github.com	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F
+1795903946.847377	CfvAJq0tqwi6xOUc4	192.168.1.100	11132	8.8.8.8	53	udp	0	-	stackoverflow.com	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F
+1795903948.847377	CsvUQ30l42uX5n4Za	192.168.1.100	61065	8.8.8.8	53	udp	0	-	microsoft.com	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F
+#close	2026-11-28-17-26-00

@@ -6,9 +6,9 @@ A brief one- or two-sentence description of what this project does and who it is
 
 Clone the repository and install the required dependencies:
 
-git clone https://github.com/abby-graber/Network-Intrusion-Detection
-cd Network-Intrusion-Detection
-pip install -r requirements.txt
+git clone https://github.com/abby-graber/Network-Intrusion-Detection  
+cd Network-Intrusion-Detection  
+pip install -r requirements.txt  
 
 ## Usage
 

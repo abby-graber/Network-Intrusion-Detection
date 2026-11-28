@@ -1,0 +1,21 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	conn
+#open	2026-11-28-17-26-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	service	duration	orig_bytes	resp_bytes	conn_state	local_orig	local_resp	missed_bytes	history	orig_pkts	orig_ip_bytes	resp_pkts	resp_ip_bytes	tunnel_parents	ip_proto
+#types	time	string	addr	port	addr	port	enum	string	interval	count	count	string	bool	bool	count	string	count	count	count	count	set[string]	count
+1795903942.847377	CFUEHQRzNsUKFbGY7	192.168.1.100	23154	8.8.8.8	53	udp	dns	-	-	-	S0	T	F	0	D	1	56	0	0	-	17
+1795903944.847377	C667iP3cnsyFNDYzl3	192.168.1.100	54340	8.8.8.8	53	udp	dns	-	-	-	S0	T	F	0	D	1	56	0	0	-	17
+1795903946.847377	CfvAJq0tqwi6xOUc4	192.168.1.100	11132	8.8.8.8	53	udp	dns	-	-	-	S0	T	F	0	D	1	63	0	0	-	17
+1795903948.847377	CsvUQ30l42uX5n4Za	192.168.1.100	61065	8.8.8.8	53	udp	dns	-	-	-	S0	T	F	0	D	1	59	0	0	-	17
+1795903999.847377	C9JcIJe8LdPYFbcSk	192.168.1.100	1778	192.168.1.20	22	tcp	-	0.100000	0	0	S1	T	T	0	ShA	2	80	1	40	-	6
+1795903989.847377	C6tt294cbqzdLrRjf9	192.168.1.100	29544	192.168.1.20	22	tcp	-	0.100000	0	0	S1	T	T	0	ShA	2	80	1	40	-	6
+1795903981.847377	CyfaYi3KTsHUbvFbi7	192.168.1.100	55434	192.168.1.10	443	tcp	-	0.100000	0	0	S1	T	T	0	ShA	2	80	1	40	-	6
+1795903973.847377	CZxFnh1fA0Urg4zwX	192.168.1.100	39673	192.168.1.10	443	tcp	-	0.100000	0	0	S1	T	T	0	ShA	2	80	1	40	-	6
+1795903965.847377	CBAqu6pjwjQc81GNe	192.168.1.100	35438	192.168.1.10	443	tcp	-	0.100000	0	0	S1	T	T	0	ShA	2	80	1	40	-	6
+1795903960.847377	CTiqpu1FQms8ksUe3g	192.168.1.100	24715	192.168.1.10	80	tcp	-	0.150000	0	0	S1	T	T	0	ShADT	3	157	1	40	-	6
+1795903955.847377	CDgevc1y8emDDK7su4	192.168.1.100	36275	192.168.1.10	80	tcp	-	0.150000	0	0	S1	T	T	0	ShADT	3	157	1	40	-	6
+1795903950.847377	CGaLsA3rdJzIizYNni	192.168.1.100	37523	192.168.1.10	80	tcp	-	0.150000	0	0	S1	T	T	0	ShADT	3	157	1	40	-	6
+#close	2026-11-28-17-26-00

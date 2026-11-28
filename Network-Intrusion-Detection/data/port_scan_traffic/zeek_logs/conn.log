@@ -1,0 +1,27 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	conn
+#open	2026-11-28-17-26-53
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	service	duration	orig_bytes	resp_bytes	conn_state	local_orig	local_resp	missed_bytes	history	orig_pkts	orig_ip_bytes	resp_pkts	resp_ip_bytes	tunnel_parents	ip_proto
+#types	time	string	addr	port	addr	port	enum	string	interval	count	count	string	bool	bool	count	string	count	count	count	count	set[string]	count
+1795903942.904480	CMyRcP21psAGJuzOqe	192.168.1.150	16528	192.168.1.10	21	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903944.904480	CZVzgJ3lD7hmL5rlzk	192.168.1.150	5569	192.168.1.10	22	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903946.904480	CB35so1lzr70ARrjoj	192.168.1.150	16760	192.168.1.10	23	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903948.904480	CRbotw271ZXBtp5sUf	192.168.1.150	26861	192.168.1.10	25	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903950.904480	CnYeDNpcZx67kU6Ef	192.168.1.150	62849	192.168.1.10	53	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903952.904480	CaNBEy4LVPM1wKiiSk	192.168.1.150	50937	192.168.1.10	80	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903954.904480	Cvi7fMI9w45FeHDH5	192.168.1.150	40241	192.168.1.10	110	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903956.904480	CBmVvQ1mSXy2Fa62	192.168.1.150	28430	192.168.1.10	135	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903958.904480	CarN9V1xhGWLiGO54e	192.168.1.150	40149	192.168.1.10	139	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903960.904480	CEGiCn3JO1DStUAcxa	192.168.1.150	58448	192.168.1.10	143	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903962.904480	C1lFy52D6UiuR12rKd	192.168.1.150	23552	192.168.1.10	443	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903964.904480	CmSk0C41WBNGf91B8e	192.168.1.150	49949	192.168.1.10	445	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903966.904480	C9voSS1bxlozq4Gbia	192.168.1.150	23588	192.168.1.10	993	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903968.904480	CWtf833gE87RJDTx5i	192.168.1.150	64556	192.168.1.10	995	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903970.904480	CVRTb13yaGn7jUnmhk	192.168.1.150	6459	192.168.1.10	1433	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903972.904480	CiMD9w39HvjmHVbBq9	192.168.1.150	39705	192.168.1.10	3306	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903974.904480	Cf7a0ChLA602uk5F2	192.168.1.150	4980	192.168.1.10	3389	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+1795903976.904480	CCMgLd3B7V17iCaj9h	192.168.1.150	42993	192.168.1.10	8080	tcp	-	-	-	-	S0	T	T	0	S	1	40	0	0	-	6
+#close	2026-11-28-17-26-53
