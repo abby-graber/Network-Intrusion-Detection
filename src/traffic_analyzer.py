@@ -2,15 +2,20 @@ from collections import deque
 import numpy as np
 import pandas as pd
 
-from baseline import load_conn_log   # reuse the team's Zeek parser
-
+try:
+    from .baseline import load_conn_log      # when imported as src.traffic_analyzer
+except ImportError:
+    from baseline import load_conn_log       # when run from inside src/
 # =====================================================
 # CONFIGURATION
 # =====================================================
 
-NORMAL_CONN_LOG = "../data/normal_traffic/zeek_logs/conn.log"
-MONITOR_CONN_LOG = "../data/monitoring_traffic/zeek_logs/conn.log"
-SCAN_CONN_LOG = "../data/port_scan_traffic/zeek_logs/conn.log"
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+NORMAL_CONN_LOG = PROJECT_ROOT / "data/normal_traffic/zeek_logs/conn.log"
+MONITOR_CONN_LOG = PROJECT_ROOT / "data/monitoring_traffic/zeek_logs/conn.log"
+SCAN_CONN_LOG = PROJECT_ROOT / "data/port_scan_traffic/zeek_logs/conn.log"
 
 WINDOW_SECONDS = 300          # five minutes
 
@@ -46,7 +51,7 @@ class SlidingWindow:
 
     def evict(self, now):
         cutoff = now - self.window_seconds
-        while self.events and self.events[0]["ts"] <= cutoff:
+        while self.events and self.events[0]["ts"] < cutoff:
             self.events.popleft()
 
     def connections(self):
@@ -153,6 +158,14 @@ def analyze_traffic(df, profile):
     For each connection (in time order) update that host's sliding
     window and record its unique-port count and indicators.
     """
+    required = {"ts", "id.orig_h", "id.resp_h", "id.resp_p"}
+    missing = required - set(df.columns)
+    if missing:
+        raise ValueError(f"Missing required columns: {sorted(missing)}")
+    if df.empty:
+        return pd.DataFrame()
+
+    df = df.sort_values("ts").reset_index(drop=True)   # windows need time order
     windows = {}        # source IP -> SlidingWindow
     first_seen = {}     # source IP -> first timestamp
     rows = []

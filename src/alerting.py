@@ -1,12 +1,18 @@
 from pathlib import Path
 import pandas as pd
 
-from traffic_analyzer import (NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG,
-                              WINDOW_SECONDS, load_connections,
-                              build_host_port_profile, analyze_traffic)
-from anomaly_detector import detect_anomalies, assess, port_threshold, Z_THRESHOLD
+try:
+    from .traffic_analyzer import (NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG,
+                                   WINDOW_SECONDS, load_connections,
+                                   build_host_port_profile, analyze_traffic)
+    from .anomaly_detector import detect_anomalies, assess, port_threshold, Z_THRESHOLD
+except ImportError:
+    from traffic_analyzer import (NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG,
+                                  WINDOW_SECONDS, load_connections,
+                                  build_host_port_profile, analyze_traffic)
+    from anomaly_detector import detect_anomalies, assess, port_threshold, Z_THRESHOLD
 
-ALERT_OUTPUT = "../results/detection_results.csv"
+ALERT_OUTPUT = Path(__file__).resolve().parent.parent / "results" / "detection_results.csv"
 
 # =====================================================
 # ANOMALY ALERTS
