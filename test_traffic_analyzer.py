@@ -1,38 +1,64 @@
+# Run from the project folder:  pytest -v   (or: python test_traffic_analyzer.py)
 from src.traffic_analyzer import (
     SlidingWindow, load_connections, analyze_traffic, build_host_port_profile,
-    NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG)
+    classify_handshake, NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG)
 
-print("\nTEST 1: Sliding Window")
-window = SlidingWindow(window_seconds=300)
-window.add({"ts": 100, "id.resp_p": 80})
-window.add({"ts": 200, "id.resp_p": 443})
-window.add({"ts": 400, "id.resp_p": 22})
-assert len(window.connections()) == 3          # ts=100 is exactly 300 s old: kept
-window.add({"ts": 400.001, "id.resp_p": 8080})
-assert len(window.connections()) == 3          # ts=100 now > 300 s old: removed
-print("PASS: Sliding-window boundary is correct.")
 
-print("\nTEST 2: Load Zeek Datasets")
-normal_df = load_connections(NORMAL_CONN_LOG)
-monitor_df = load_connections(MONITOR_CONN_LOG)
-scan_df = load_connections(SCAN_CONN_LOG)
-print(f"PASS: normal={len(normal_df)}, monitoring={len(monitor_df)}, scan={len(scan_df)} connections")
+def load_all():
+    normal_df = load_connections(NORMAL_CONN_LOG)
+    monitor_df = load_connections(MONITOR_CONN_LOG)
+    scan_df = load_connections(SCAN_CONN_LOG)
+    return normal_df, monitor_df, scan_df
 
-print("\nTEST 3: Traffic Analysis")
-profile = build_host_port_profile(normal_df)
-for name, df in [("normal", normal_df), ("monitoring", monitor_df), ("port_scan", scan_df)]:
-    out = analyze_traffic(df, profile)
-    assert not out.empty
-    print(f"PASS: {name:<10} max unique ports = {out['unique_dst_ports'].max()}")
 
-print("\nTEST 4: Port-Scan Timing")
-last = analyze_traffic(scan_df, profile).iloc[-1]
-assert abs(last["mean_interval"] - 2.0) < 0.1 and last["regular_timing"]
-print(f"PASS: probes every {last['mean_interval']} s (CV = {last['interval_cv']})")
+def test_sliding_window_boundary():
+    window = SlidingWindow(window_seconds=300)
+    window.add({"ts": 100, "id.resp_p": 80})
+    window.add({"ts": 200, "id.resp_p": 443})
+    window.add({"ts": 400, "id.resp_p": 22})
+    assert len(window.connections()) == 3      # ts=100 is exactly 300 s old: kept
+    window.add({"ts": 400.001, "id.resp_p": 8080})
+    assert len(window.connections()) == 3      # ts=100 now > 300 s old: removed
 
-print("\nTEST 5: Unsorted Input")
-shuffled = scan_df.sample(frac=1, random_state=1)
-assert analyze_traffic(shuffled, profile)["unique_dst_ports"].max() == 18
-print("PASS: unsorted input is sorted before analysis.")
 
-print("\nAll tests passed.")
+def test_load_datasets():
+    normal_df, monitor_df, scan_df = load_all()
+    assert (len(normal_df), len(monitor_df), len(scan_df)) == (12, 60, 18)
+
+
+def test_traffic_analysis():
+    normal_df, monitor_df, scan_df = load_all()
+    profile = build_host_port_profile(normal_df)
+    assert analyze_traffic(normal_df, profile)["unique_dst_ports"].max() == 4
+    assert analyze_traffic(monitor_df, profile)["unique_dst_ports"].max() == 4
+    assert analyze_traffic(scan_df, profile)["unique_dst_ports"].max() == 18
+
+
+def test_port_scan_timing():
+    normal_df, _, scan_df = load_all()
+    last = analyze_traffic(scan_df, build_host_port_profile(normal_df)).iloc[-1]
+    assert abs(last["mean_interval"] - 2.0) < 0.1
+    assert last["regular_timing"]
+
+
+def test_unsorted_input():
+    normal_df, _, scan_df = load_all()
+    shuffled = scan_df.sample(frac=1, random_state=1)
+    out = analyze_traffic(shuffled, build_host_port_profile(normal_df))
+    assert out["unique_dst_ports"].max() == 18
+
+
+def test_handshake_classification():
+    assert classify_handshake({"proto": "tcp", "conn_state": "S1", "history": "ShA"}) == "completed"
+    assert classify_handshake({"proto": "tcp", "conn_state": "S0", "history": "S"}) == "incomplete"
+    assert classify_handshake({"proto": "tcp", "conn_state": "REJ", "history": "Sr"}) == "rejected"
+    assert classify_handshake({"proto": "TCP", "conn_state": "S0", "history": "S"}) == "incomplete"
+    assert classify_handshake({"proto": "udp", "conn_state": "S0", "history": "D"}) == "n/a"
+
+
+if __name__ == "__main__":
+    tests = [f for name, f in list(globals().items()) if name.startswith("test_")]
+    for t in tests:
+        t()
+        print(f"PASS: {t.__name__}")
+    print(f"\nAll {len(tests)} tests passed.")

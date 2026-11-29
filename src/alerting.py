@@ -75,7 +75,7 @@ def generate_alerts(scored_df, dataset_name):
 
 
 def save_alerts(alerts, path=ALERT_OUTPUT):
-    Path(path).parent.mkdir(exist_ok=True)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(alerts, columns=[
         "dataset", "src_ip", "window_start", "window_end", "unique_dst_ports",
         "z_score", "severity", "assessment", "handshake_ratio", "interval_cv",

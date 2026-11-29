@@ -72,7 +72,7 @@ def count_unique_ports(events):
 
 # Zeek states where the 3-way handshake completed.
 # Our Scapy handshakes have no FIN, so Zeek shows them as S1 (not SF).
-COMPLETED_STATES = {"SF", "S1", "S2", "S3", "RSTO", "RSTR"}
+COMPLETED_STATES = {"SF", "S1", "S2", "S3"}
 
 
 def classify_handshake(conn):
@@ -80,7 +80,7 @@ def classify_handshake(conn):
     Returns "completed", "incomplete", "rejected" or "n/a" (not TCP).
     Zeek 'history': S = client SYN, h = server SYN-ACK, A = client ACK.
     """
-    if str(conn.get("proto", "tcp")) != "tcp":
+    if str(conn.get("proto", "tcp")).lower() != "tcp":
         return "n/a"
     state = str(conn.get("conn_state", "-"))
     history = str(conn.get("history", "-"))

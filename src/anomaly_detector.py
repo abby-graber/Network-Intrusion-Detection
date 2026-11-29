@@ -24,9 +24,10 @@ def port_threshold(mu=MU, sigma=SIGMA, z=Z_THRESHOLD):
 def detect_anomalies(windows_df, mu=MU, sigma=SIGMA, z_threshold=Z_THRESHOLD):
     """Add a Z-score and an anomaly flag to every window snapshot."""
     df = windows_df.copy()
-    df["z_score"] = df["unique_dst_ports"].apply(
-        lambda x: round(calculate_z_score(x, mu, sigma), 2))
-    df["is_anomaly"] = df["z_score"] >= z_threshold
+    raw_z = df["unique_dst_ports"].apply(
+        lambda x: calculate_z_score(x, mu, sigma))
+    df["is_anomaly"] = raw_z >= z_threshold     # decide on the exact value
+    df["z_score"] = raw_z.round(2)               # round only for display
     return df
 
 
