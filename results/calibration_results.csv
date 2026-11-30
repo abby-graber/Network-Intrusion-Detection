@@ -1,0 +1,5 @@
+z_score,normal_threshold,monitor_threshold,normal_fpr,monitor_fpr,overall_fpr
+2.0,7,9,0.0,0.0,0.0
+2.5,8,10,0.0,0.0,0.0
+3.0,9,10,0.0,0.0,0.0
+3.5,10,11,0.0,0.0,0.0

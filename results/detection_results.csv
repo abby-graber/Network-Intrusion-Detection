@@ -1,0 +1,2 @@
+dataset,src_ip,window_start,window_end,unique_dst_ports,z_score,severity,assessment,handshake_ratio,interval_cv,unusual_ratio,time_to_alert_s,reasons
+port_scan,192.168.1.150,1795903658.90448,1795903958.90448,9,3.33,HIGH,LIKELY PORT SCAN,0.0,0.0,0.889,16.0,low TCP handshake completion; machine-regular timing (every 2.0s); 8 host/port pairs not seen in baseline
