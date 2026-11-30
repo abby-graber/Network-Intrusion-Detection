@@ -1,6 +1,6 @@
 # Network Intrusion Detection
 
-A brief one- or two-sentence description of what this project does and who it is for.
+Statistical anomaly detection to identify low-and-slow TCP port scan attacks that evade traditional volume-based IDS detection.
 
 ## Installation
 
@@ -19,11 +19,3 @@ pip install -r requirements.txt
 python -m src.alerting          # run the IDS on all three datasets
 pytest -v                       #run tests
 ```
-
-## Contributing
-
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
-
-## License
-
-[MIT](https://choosealicense.com)
