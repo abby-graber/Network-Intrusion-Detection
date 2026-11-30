@@ -1,0 +1,3 @@
+method,detection_rate,overall_fpr
+Traditional Volume-Based IDS,0.0,18.0
+Statistical Anomaly IDS,94.0,0.0

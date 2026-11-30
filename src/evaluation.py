@@ -3,9 +3,15 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 
-from src.traffic_analyzer import (
+from traffic_analyzer import (
     analyze_traffic,
     build_host_port_profile
+)
+
+from volume_detector import (
+    evaluate_volume_attacks,
+    evaluate_volume_benign,
+    VOLUME_THRESHOLD
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -304,6 +310,8 @@ def main():
         scan_test, normal_profile
     )
 
+    volume_results = []
+
     results = []
 
     for z in Z_SCORES:
@@ -331,6 +339,22 @@ def main():
             normal_threshold
         )
 
+        # Traditional volume-based detector
+        vtp, vfn, vdr = evaluate_volume_attacks(
+            scan_testing,
+            VOLUME_THRESHOLD
+        )
+
+        vnfp, vntn, vnfpr = evaluate_volume_benign(
+            normal_testing,
+            VOLUME_THRESHOLD
+        )
+
+        vmfp, vmtn, vmfpr = evaluate_volume_benign(
+            monitor_testing,
+            VOLUME_THRESHOLD
+        )
+
         results.append({
             "z_score": z,
             "selected": z == selected_z,
@@ -349,6 +373,31 @@ def main():
             "mean_time_to_alert": alert_time
         })
 
+        volume_results.append({
+            "z_score": z,
+            "volume_threshold": VOLUME_THRESHOLD,
+            "true_positives": vtp,
+            "false_negatives": vfn,
+            "false_positives":
+                vnfp + vmfp,
+            "true_negatives":
+                vntn + vmtn,
+            "detection_rate":
+                vdr * 100,
+            "normal_fpr":
+                vnfpr * 100,
+            "monitor_fpr":
+                vmfpr * 100,
+            "overall_fpr":
+                (
+                    vnfp + vmfp
+                ) /
+                (
+                    vnfp + vntn +
+                    vmfp + vmtn
+                ) * 100
+        })
+
     results_df = pd.DataFrame(results)
 
     results_df.to_csv(
@@ -356,10 +405,49 @@ def main():
         index=False
     )
 
+    volume_df = pd.DataFrame(
+        volume_results
+    )
+
+    volume_df.to_csv(
+        RESULTS / "volume_detection_metrics.csv",
+        index=False
+    )
+
+    selected_row = results_df[results_df["selected"]].iloc[0]
+
+    volume_row = volume_df.iloc[0]
+
+    comparison_df = pd.DataFrame([
+    {
+        "method":"Traditional Volume-Based IDS",
+        "detection_rate":volume_row["detection_rate"],
+        "overall_fpr":volume_row["overall_fpr"]
+    },
+    {
+        "method":"Statistical Anomaly IDS",
+        "detection_rate":selected_row["detection_rate"],
+        "overall_fpr":selected_row["overall_fpr"]
+    }
+    ])
+
+    comparison_df.to_csv(
+        RESULTS / "ids_comparison.csv",
+        index=False
+    )
+
     print("\n===== FINAL EVALUATION =====")
 
     print(
         results_df.round(3).to_string(
+            index=False
+        )
+    )
+
+    print("\n===== IDS COMPARISON =====")
+
+    print(
+        comparison_df.round(3).to_string(
             index=False
         )
     )

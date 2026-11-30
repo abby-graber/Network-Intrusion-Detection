@@ -1,0 +1,5 @@
+baseline,poison_level,detected_attacks,total_attacks,detection_rate
+clean,0.0,41,50,82.0
+poisoned,0.1,41,50,82.0
+poisoned,0.25,41,50,82.0
+poisoned,0.5,21,50,42.0

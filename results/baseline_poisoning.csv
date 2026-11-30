@@ -1,0 +1,5 @@
+baseline,poison_level,mean,std_dev,threshold
+clean,0.0,4.16,1.3903457212110217,9
+poisoned,0.1,4.22,1.3596217961519406,9
+poisoned,0.25,4.64,1.4393876248925712,9
+poisoned,0.5,6.66,2.3871253312171894,14

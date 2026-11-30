@@ -1,0 +1,5 @@
+z_score,volume_threshold,true_positives,false_negatives,false_positives,true_negatives,detection_rate,normal_fpr,monitor_fpr,overall_fpr
+2.0,50,0,50,18,82,0.0,0.0,36.0,18.0
+2.5,50,0,50,18,82,0.0,0.0,36.0,18.0
+3.0,50,0,50,18,82,0.0,0.0,36.0,18.0
+3.5,50,0,50,18,82,0.0,0.0,36.0,18.0
