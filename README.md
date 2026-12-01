@@ -12,10 +12,34 @@ pip install -r requirements.txt
 
 ## Usage
 
-Run the application with the following command:
+Run the application with the following commands:
 
-```bash
-pip install -r requirements.txt
-python -m src.alerting          # run the IDS on all three datasets
-pytest -v                       #run tests
-```
+python src/generate_evaluation_data.py  
+Creates:  
+data/training/  
+data/calibration/  
+data/testing/  
+
+python src/evaluation.py  
+Creates:  
+evaluation_baselines.csv  
+calibration_results.csv  
+evaluation_metrics.csv  
+
+python src/alerting.py  
+Creates:  
+detection_results.csv  
+
+python src/baseline_poisoning.py  
+Creates:  
+baseline_poisoning.csv  
+poisoning_detection_comparison.csv  
+
+python src/monitoring_analysis.py  
+Creates:  
+monitoring_analysis.csv  
+monitoring_summary.csv  
+
+python src/plot_results.py  
+Creates:  
+results/graphs/  
