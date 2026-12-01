@@ -3,25 +3,20 @@ import numpy as np
 import pandas as pd
 
 try:
-    from .baseline import load_conn_log      # when imported as src.traffic_analyzer
+    from . import config
+    from .zeek_io import load_conn_log      
 except ImportError:
-    from baseline import load_conn_log       # when run from inside src/
-# =====================================================
-# CONFIGURATION
-# =====================================================
+    import config
+    from zeek_io import load_conn_log        
 
-from pathlib import Path
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-NORMAL_CONN_LOG = PROJECT_ROOT / "data/normal_traffic/zeek_logs/conn.log"
-MONITOR_CONN_LOG = PROJECT_ROOT / "data/monitoring_traffic/zeek_logs/conn.log"
-SCAN_CONN_LOG = PROJECT_ROOT / "data/port_scan_traffic/zeek_logs/conn.log"
-
-WINDOW_SECONDS = 300          # five minutes
+NORMAL_CONN_LOG = config.NORMAL_CONN_LOG
+MONITOR_CONN_LOG = config.MONITOR_CONN_LOG
+SCAN_CONN_LOG = config.SCAN_CONN_LOG
+WINDOW_SECONDS = config.WINDOW_SECONDS
+COMPLETED_STATES = config.COMPLETED_STATES
 
 
 def load_connections(filepath):
-    """Load a Zeek conn.log, fix data types, sort by time."""
     df = load_conn_log(filepath)
     df["ts"] = pd.to_numeric(df["ts"], errors="coerce")
     df["id.resp_p"] = pd.to_numeric(df["id.resp_p"], errors="coerce")
@@ -29,17 +24,9 @@ def load_connections(filepath):
     df["id.resp_p"] = df["id.resp_p"].astype(int)
     return df.sort_values("ts").reset_index(drop=True)
 
-# =====================================================
-# FIVE-MINUTE SLIDING WINDOW
-# =====================================================
 
+# Sliding Window
 class SlidingWindow:
-    """
-    Holds ONE source IP's connections from the last 5 minutes.
-    Every time a new connection arrives, connections older than
-    300 seconds are removed, so the window "slides" forward.
-    """
-
     def __init__(self, window_seconds=WINDOW_SECONDS):
         self.window_seconds = window_seconds
         self.events = deque()
@@ -57,29 +44,14 @@ class SlidingWindow:
     def connections(self):
         return list(self.events)
 
-# =====================================================
-# UNIQUE DESTINATION-PORT COUNTING
-# =====================================================
 
+# Unique Destination Port Counting
 def count_unique_ports(events):
     """Number of different destination ports in the window."""
     ports = {int(e["id.resp_p"]) for e in events}
     return len(ports), sorted(ports)
 
-# =====================================================
-# TCP HANDSHAKE ANALYSIS
-# =====================================================
-
-# Zeek states where the 3-way handshake completed.
-# Our Scapy handshakes have no FIN, so Zeek shows them as S1 (not SF).
-COMPLETED_STATES = {"SF", "S1", "S2", "S3"}
-
-
 def classify_handshake(conn):
-    """
-    Returns "completed", "incomplete", "rejected" or "n/a" (not TCP).
-    Zeek 'history': S = client SYN, h = server SYN-ACK, A = client ACK.
-    """
     if str(conn.get("proto", "tcp")).lower() != "tcp":
         return "n/a"
     state = str(conn.get("conn_state", "-"))
@@ -89,7 +61,7 @@ def classify_handshake(conn):
         return "completed"
     if state == "REJ":
         return "rejected"
-    return "incomplete"          # e.g. S0: SYN sent, no reply (scan probe)
+    return "incomplete"          
 
 
 def handshake_stats(events):
@@ -102,19 +74,14 @@ def handshake_stats(events):
         "handshakes_completed": completed,
         "handshake_ratio": ratio,
         # flag only if we have at least 3 TCP attempts and < 50% completed
-        "low_handshake": ratio is not None and len(tcp) >= 3 and ratio < 0.5,
+        "low_handshake": (ratio is not None
+                          and len(tcp) >= config.MIN_TCP_ATTEMPTS
+                          and ratio < config.LOW_HANDSHAKE_RATIO),
     }
 
-# =====================================================
-# CONNECTION TIMING ANALYSIS
-# =====================================================
 
+# Connection Timing Analysis
 def timing_stats(events):
-    """
-    Coefficient of variation (CV) = std / mean of the time gaps.
-    Scanner sending a probe every 2 s -> CV ~ 0 (machine-regular).
-    Normal users -> irregular gaps -> higher CV.
-    """
     times = np.array([e["ts"] for e in events], dtype=float)
     gaps = np.diff(times)
     if len(gaps) == 0:
@@ -126,15 +93,14 @@ def timing_stats(events):
         "mean_interval": round(float(mean), 3),
         "interval_cv": None if cv is None else round(float(cv), 3),
         # need at least 5 gaps before calling it "regular"
-        "regular_timing": cv is not None and len(gaps) >= 5 and cv < 0.15,
+        "regular_timing": (cv is not None
+                           and len(gaps) >= config.MIN_TIMING_GAPS
+                           and cv < config.REGULAR_TIMING_CV),
     }
 
-# =====================================================
-# UNUSUAL HOST/PORT ANALYSIS
-# =====================================================
 
+# Unusual HOST/PORT Analysis
 def build_host_port_profile(normal_df):
-    """All (destination host, destination port) pairs seen in normal traffic."""
     return set(zip(normal_df["id.resp_h"], normal_df["id.resp_p"].astype(int)))
 
 
@@ -145,19 +111,11 @@ def unusual_host_port_stats(events, profile):
     return {
         "unusual_pairs": len(unusual),
         "unusual_ratio": round(ratio, 3),
-        # flag if half or more of the contacted pairs were never seen before
-        "unusual_targets": ratio >= 0.5,
+        "unusual_targets": ratio >= config.UNUSUAL_PAIR_RATIO,
     }
 
-# =====================================================
-# RUN ALL STEPS: ONE SNAPSHOT PER CONNECTION
-# =====================================================
 
 def analyze_traffic(df, profile):
-    """
-    For each connection (in time order) update that host's sliding
-    window and record its unique-port count and indicators.
-    """
     required = {"ts", "id.orig_h", "id.resp_h", "id.resp_p"}
     missing = required - set(df.columns)
     if missing:

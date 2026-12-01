@@ -1,15 +1,16 @@
 import pandas as pd
 import matplotlib.pyplot as plt
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-RESULTS = ROOT / "results"
-GRAPHS = RESULTS / "graphs"
+try:
+    from . import config
+except ImportError:
+    import config
 
-GRAPHS.mkdir(parents=True, exist_ok=True)
+RESULTS = config.RESULTS_DIR
+GRAPHS = config.GRAPHS_DIR
 
 df = pd.read_csv(
-    RESULTS / "evaluation_metrics.csv"
+    config.METRICS_FILE
 )
 
 z = df["z_score"]
@@ -61,7 +62,14 @@ plt.plot(
 plt.xlabel("Z-score Threshold")
 plt.ylabel("False-Positive Rate (%)")
 plt.title("False-Positive Rate vs. Z-score")
-plt.ylim(-1, 10)
+plt.axhline(
+    config.MAX_CALIBRATION_FPR,
+    color="gray",
+    linestyle=":",
+    label=f"FPR target ({config.MAX_CALIBRATION_FPR:g}%)"
+)
+highest_fpr = max(df["normal_fpr"].max(), df["monitor_fpr"].max())
+plt.ylim(-1, max(10, highest_fpr + 5))   # fit the data, never cut it off
 plt.xticks(z)
 plt.legend()
 plt.grid(alpha=0.3)
@@ -120,7 +128,9 @@ plt.bar(
 plt.xlabel("Z-score Threshold")
 plt.ylabel("Number of Attack Trials")
 plt.title("Detected vs. Missed Attack Trials")
-plt.legend()
+total_trials = (df["true_positives"] + df["false_negatives"]).max()
+plt.ylim(0, total_trials * 1.25)          # leave room for the legend
+plt.legend(loc="upper right", ncol=2)
 
 plt.tight_layout()
 plt.savefig(

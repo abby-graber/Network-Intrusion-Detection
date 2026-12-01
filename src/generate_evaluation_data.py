@@ -1,11 +1,13 @@
 import random
 import pandas as pd
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
+try:
+    from . import config
+except ImportError:
+    import config
 
-WINDOW = 300
+DATA = config.DATA_DIR
+WINDOW = config.WINDOW_SECONDS
 
 NORMAL_PORTS = [22, 53, 80, 443, 8080, 993]
 
@@ -21,7 +23,7 @@ def generate_benign(seed, scenario, trials):
 
     for trial in range(trials):
 
-        start = 1800000000 + trial * 600
+        start = config.START_TIME + trial * config.TRIAL_SPACING_SECONDS
 
         if scenario == "normal":
             source = "192.168.1.100"
@@ -75,9 +77,6 @@ def generate_scan(seed, trials):
     rng = random.Random(seed)
     rows = []
 
-    # Offline synthetic records only.
-    # No network packets are transmitted.
-
     for trial in range(trials):
 
         start = 1800000000 + trial * 600
@@ -124,47 +123,22 @@ def save_dataset(df, folder, filename):
 
 def main():
 
-    save_dataset(
-        generate_benign(10, "normal", 50),
-        "training",
-        "normal_training.csv"
-    )
+    seeds = config.DATASET_SEEDS
+    n = config.EVAL_TRIALS
 
-    save_dataset(
-        generate_benign(20, "monitoring", 50),
-        "training",
-        "monitoring_training.csv"
-    )
+    datasets = [
+        (generate_benign(seeds["normal_training"], "normal", n), config.NORMAL_TRAINING),
+        (generate_benign(seeds["monitoring_training"], "monitoring", n), config.MONITOR_TRAINING),
+        (generate_benign(seeds["normal_calibration"], "normal", n), config.NORMAL_CALIBRATION),
+        (generate_benign(seeds["monitoring_calibration"], "monitoring", n), config.MONITOR_CALIBRATION),
+        (generate_benign(seeds["normal_test"], "normal", n), config.NORMAL_TEST),
+        (generate_benign(seeds["monitoring_test"], "monitoring", n), config.MONITOR_TEST),
+        (generate_scan(seeds["port_scan_test"], n), config.SCAN_TEST),
+    ]
 
-    save_dataset(
-        generate_benign(30, "normal", 50),
-        "calibration",
-        "normal_calibration.csv"
-    )
-
-    save_dataset(
-        generate_benign(40, "monitoring", 50),
-        "calibration",
-        "monitoring_calibration.csv"
-    )
-
-    save_dataset(
-        generate_benign(50, "normal", 50),
-        "testing/normal",
-        "normal_test.csv"
-    )
-
-    save_dataset(
-        generate_benign(60, "monitoring", 50),
-        "testing/monitoring",
-        "monitoring_test.csv"
-    )
-
-    save_dataset(
-        generate_scan(70, 50),
-        "testing/port_scan",
-        "port_scan_test.csv"
-    )
+    for df, relative_path in datasets:
+        folder, filename = relative_path.rsplit("/", 1)
+        save_dataset(df, folder, filename)
 
     print("Evaluation dataset generation complete.")
 

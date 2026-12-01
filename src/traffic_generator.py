@@ -1,22 +1,22 @@
-# traffic_generator.py
-
-from scapy.all import *
+from scapy.all import IP, TCP, UDP, DNS, DNSQR, Raw, wrpcap
 import random
-import time
-import os
 
-CAPTURE_DIR = "../captures/wireshark"
+try:
+    from . import config
+except ImportError:
+    import config
 
-os.makedirs(CAPTURE_DIR, exist_ok=True)
+# Deterministic output
+CAPTURE_DIR = config.CAPTURE_DIR
+
+def new_rng():
+    """Fresh seeded generator, so each capture is reproducible on its own."""
+    return random.Random(config.CAPTURE_SEED)
 
 
-def tcp_handshake(client_ip, server_ip, server_port, start_time):
-    """
-    Simulate a TCP 3-way handshake.
-    Returns packet list.
-    """
+def tcp_handshake(client_ip, server_ip, server_port, start_time, rng):
 
-    client_port = random.randint(1024, 65535)
+    client_port = rng.randint(1024, 65535)
 
     syn = IP(src=client_ip, dst=server_ip) / TCP( # type: ignore
         sport=client_port,
@@ -66,12 +66,12 @@ def generate_normal_traffic():
     web_server = "192.168.1.10"
     ssh_server = "192.168.1.20"
 
-    current_time = time.time()
+    rng = new_rng()
+    current_time = float(config.START_TIME)
 
-    # -------------------------
+    
     # DNS Queries
-    # -------------------------
-
+   
     domains = [
         "google.com",
         "github.com",
@@ -85,7 +85,7 @@ def generate_normal_traffic():
             IP(src=client, dst=dns_server) # type: ignore
             /
             UDP(
-                sport=random.randint(1024, 65535),
+                sport=rng.randint(1024, 65535),
                 dport=53
             )
             /
@@ -100,17 +100,16 @@ def generate_normal_traffic():
 
         current_time += 2
 
-    # -------------------------
+    
     # HTTP Connections
-    # -------------------------
-
     for _ in range(3):
 
         handshake, client_port = tcp_handshake(
             client,
             web_server,
             80,
-            current_time
+            current_time,
+            rng
         )
 
         packets.extend(handshake)
@@ -139,56 +138,46 @@ def generate_normal_traffic():
 
         current_time += 5
 
-    # -------------------------
+    
     # HTTPS Connections
-    # -------------------------
-
     for _ in range(3):
 
         handshake, _ = tcp_handshake(
             client,
             web_server,
             443,
-            current_time
+            current_time,
+            rng
         )
 
         packets.extend(handshake)
 
         current_time += 8
 
-    # -------------------------
     # SSH Connections
-    # -------------------------
-
     for _ in range(2):
 
         handshake, _ = tcp_handshake(
             client,
             ssh_server,
             22,
-            current_time
+            current_time,
+            rng
         )
 
         packets.extend(handshake)
 
         current_time += 10
 
-    output_file = os.path.join(
-        CAPTURE_DIR,
-        "normal_traffic.pcap"
-    )
+    output_file = CAPTURE_DIR / "normal_traffic.pcap"
+    wrpcap(str(output_file), packets)
 
-    wrpcap(output_file, packets)
 
     print(f"Saved: {output_file}")
 
 
 def generate_monitoring_traffic():
-    """
-    Simulates a monitoring server checking
-    hosts and services at regular intervals.
-    """
-
+    
     print("Generating monitoring traffic...")
 
     packets = []
@@ -208,10 +197,9 @@ def generate_monitoring_traffic():
         3306
     ]
 
-    current_time = time.time()
+    rng = new_rng()
+    current_time = float(config.START_TIME)
 
-    # Simulate monitoring cycle repeated
-    # several times
 
     for cycle in range(5):
 
@@ -223,33 +211,24 @@ def generate_monitoring_traffic():
                     monitor_server,
                     host,
                     port,
-                    current_time
+                    current_time,
+                    rng
                 )
 
                 packets.extend(handshake)
 
                 current_time += 1
 
-        # regular monitoring interval
-        current_time += 60
+    # regular monitoring interval   
+    output_file = CAPTURE_DIR / "monitoring_traffic.pcap"
 
-    output_file = os.path.join(
-        CAPTURE_DIR,
-        "monitoring_traffic.pcap"
-    )
-
-    wrpcap(output_file, packets)
+    wrpcap(str(output_file), packets)
 
     print(f"Saved: {output_file}")
 
 
 def generate_port_scan_traffic():
-    """
-    Low-and-slow SYN port scan.
-
-    One probe every 2 seconds.
-    """
-
+    
     print("Generating port scan traffic...")
 
     packets = []
@@ -278,7 +257,8 @@ def generate_port_scan_traffic():
         8080
     ]
 
-    current_time = time.time()
+    rng = new_rng()
+    current_time = float(config.START_TIME)
 
     for port in ports:
 
@@ -287,9 +267,9 @@ def generate_port_scan_traffic():
                 src=attacker,
                 dst=target
             )
-            /
+        
             TCP(
-                sport=random.randint(1024, 65535),
+                sport=rng.randint(1024, 65535),
                 dport=port,
                 flags="S"
             )
@@ -302,17 +282,16 @@ def generate_port_scan_traffic():
         # low-and-slow behavior
         current_time += 2
 
-    output_file = os.path.join(
-        CAPTURE_DIR,
-        "port_scan_traffic.pcap"
-    )
+    output_file = CAPTURE_DIR / "port_scan_traffic.pcap"
 
-    wrpcap(output_file, packets)
+    wrpcap(str(output_file), packets)
 
     print(f"Saved: {output_file}")
 
 
 def main():
+
+    CAPTURE_DIR.mkdir(parents=True, exist_ok=True)
 
     generate_normal_traffic()
     generate_monitoring_traffic()

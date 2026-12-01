@@ -1,485 +1,153 @@
 import pandas as pd
-import numpy as np
-import math
-from pathlib import Path
 
-# =====================================================
-# CONFIGURATION
-# =====================================================
+try:
+    from . import config
+    from .zeek_io import load_conn_log
+    from .traffic_analyzer import classify_handshake, build_host_port_profile
+    from .evaluation import load_data, analyze_trials, calculate_baseline
+except ImportError:
+    import config
+    from zeek_io import load_conn_log
+    from traffic_analyzer import classify_handshake, build_host_port_profile
+    from evaluation import load_data, analyze_trials, calculate_baseline
 
-NORMAL_CONN_LOG = "../data/normal_traffic/zeek_logs/conn.log"
-MONITOR_CONN_LOG = "../data/monitoring_traffic/zeek_logs/conn.log"
+VALIDATION_OUTPUT = config.RESULTS_DIR / "validation_report.csv"
+BASELINE_OUTPUT = config.RESULTS_DIR / "baseline_statistics.csv"
 
-BASELINE_OUTPUT = "../results/baseline_statistics.csv"
-VALIDATION_OUTPUT = "../results/validation_report.csv"
-
-# =====================================================
-# LOAD ZEEK CONN.LOG
-# =====================================================
-
-def load_conn_log(filepath):
-    """
-    Load Zeek conn.log file.
-    """
-
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    fields = None
-    rows = []
-
-    for line in lines:
-
-        if line.startswith("#fields"):
-            fields = line.strip().split("\t")[1:]
-
-        elif not line.startswith("#"):
-            rows.append(line.strip().split("\t"))
-
-    if fields is None:
-        raise ValueError(
-            f"Could not locate #fields in {filepath}"
-        )
-
-    return pd.DataFrame(
-        rows,
-        columns=fields
-    )
-
-# =====================================================
 # DATA TYPE CLEANUP
-# =====================================================
-
 def clean_conn_dataframe(df):
-
-    numeric_columns = [
-        "ts",
-        "id.resp_p"
-    ]
-
-    for col in numeric_columns:
-
+    for col in ["ts", "id.resp_p"]:
         if col in df.columns:
-            df[col] = pd.to_numeric(
-                df[col],
-                errors="coerce"
-            )
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    return df.dropna(subset=["ts", "id.orig_h", "id.resp_p"])
 
-    df = df.dropna(
-        subset=[
-            "ts",
-            "id.orig_h",
-            "id.resp_p"
-        ]
-    )
 
-    return df
-
-# =====================================================
-# STEP 7 VALIDATION
-# =====================================================
-
+# PROFILE THE CAPTURED TRAFFIC
 def calculate_connection_frequency(df):
-
-    duration_seconds = (
-        df["ts"].max()
-        - df["ts"].min()
-    )
-
+    duration_seconds = df["ts"].max() - df["ts"].min()
     if duration_seconds <= 0:
         return 0
-
-    duration_minutes = duration_seconds / 60
-
-    return len(df) / duration_minutes
+    return len(df) / (duration_seconds / 60)
 
 
 def calculate_port_distribution(df):
-
-    return (
-        df["id.resp_p"]
-        .value_counts()
-        .sort_values(ascending=False)
-    )
+    return df["id.resp_p"].value_counts().sort_values(ascending=False)
 
 
 def calculate_handshake_rate(df):
-
-    if "conn_state" not in df.columns:
+    results = [classify_handshake(row) for _, row in df.iterrows()]
+    tcp = [r for r in results if r != "n/a"]
+    if not tcp:
         return 0
-
-    successful = (
-        df["conn_state"]
-        .eq("SF")
-        .sum()
-    )
-
-    total = len(df)
-
-    if total == 0:
-        return 0
-
-    return successful / total
+    return tcp.count("completed") / len(tcp)
 
 
 def connection_timing_statistics(df):
-
-    timestamps = (
-        df["ts"]
-        .sort_values()
-    )
-
-    intervals = (
-        timestamps
-        .diff()
-        .dropna()
-    )
-
+    intervals = df["ts"].sort_values().diff().dropna()
     if len(intervals) == 0:
-
-        return {
-            "mean_interval": 0,
-            "std_interval": 0
-        }
-
-    return {
-        "mean_interval": intervals.mean(),
-        "std_interval": intervals.std()
-    }
+        return {"mean_interval": 0, "std_interval": 0}
+    return {"mean_interval": intervals.mean(), "std_interval": intervals.std()}
 
 
 def validation_metrics(df):
-
     timing = connection_timing_statistics(df)
-
     return {
-        "connections_per_minute":
-            round(
-                calculate_connection_frequency(df),
-                3
-            ),
-
-        "handshake_completion_rate":
-            round(
-                calculate_handshake_rate(df),
-                4
-            ),
-
-        "mean_interval_seconds":
-            round(
-                timing["mean_interval"],
-                3
-            ),
-
-        "std_interval_seconds":
-            round(
-                timing["std_interval"],
-                3
-            )
+        "connections_per_minute": round(calculate_connection_frequency(df), 3),
+        "handshake_completion_rate": round(calculate_handshake_rate(df), 4),
+        "mean_interval_seconds": round(timing["mean_interval"], 3),
+        "std_interval_seconds": round(timing["std_interval"], 3),
     }
 
 
-def print_validation_report(
-        dataset_name,
-        df):
-
+def print_validation_report(dataset_name, df):
     metrics = validation_metrics(df)
-
-    print(
-        f"\n===== {dataset_name.upper()} ====="
-    )
-
-    print(
-        f"Connections/Minute: "
-        f"{metrics['connections_per_minute']}"
-    )
-
-    print(
-        f"Handshake Completion Rate: "
-        f"{metrics['handshake_completion_rate'] * 100:.2f}%"
-    )
-
-    print(
-        f"Average Interval: "
-        f"{metrics['mean_interval_seconds']} seconds"
-    )
-
-    print(
-        f"Interval Std Dev: "
-        f"{metrics['std_interval_seconds']} seconds"
-    )
-
+    print(f"\n===== {dataset_name.upper()} =====")
+    print(f"Connections/Minute: {metrics['connections_per_minute']}")
+    print(f"Handshake Completion Rate: {metrics['handshake_completion_rate'] * 100:.2f}%")
+    print(f"Average Interval: {metrics['mean_interval_seconds']} seconds")
+    print(f"Interval Std Dev: {metrics['std_interval_seconds']} seconds")
     print("\nPort Distribution:")
-
-    print(
-        calculate_port_distribution(df)
-    )
+    print(calculate_port_distribution(df))
+    return metrics
 
 
-def save_validation_report(
-        normal_df,
-        monitoring_df):
-
-    normal_metrics = validation_metrics(
-        normal_df
-    )
-
-    monitoring_metrics = validation_metrics(
-        monitoring_df
-    )
-
-    report = pd.DataFrame([
-        {
-            "dataset": "normal",
-            **normal_metrics
-        },
-        {
-            "dataset": "monitoring",
-            **monitoring_metrics
-        }
-    ])
-
-    report.to_csv(
-        VALIDATION_OUTPUT,
-        index=False
-    )
-
-    print(
-        f"\nValidation report saved:"
-    )
-
-    print(
-        VALIDATION_OUTPUT
-    )
-
-# =====================================================
-# STEP 8 BASELINE CALCULATIONS
-# =====================================================
-
-def calculate_unique_ports(df):
-
-    working_df = df.copy()
-
-    working_df["window"] = (
-        working_df["ts"] // 300
-    ).astype(int)
-
-    grouped = (
-        working_df
-        .groupby(
-            ["id.orig_h", "window"]
-        )["id.resp_p"]
-        .nunique()
-    )
-
-    return grouped.reset_index(
-        name="unique_ports"
-    )
+# VALIDATE THE TRAINING BASELINE
+def relative_drift(a, b):
+    """|a - b| relative to their average (0 = identical)."""
+    mean = (a + b) / 2
+    return abs(a - b) / mean if mean else 0.0
 
 
-def calculate_baseline_statistics(df):
-
-    port_counts = calculate_unique_ports(df)
-
-    mu = (
-        port_counts["unique_ports"]
-        .mean()
-    )
-
-    sigma = (
-        port_counts["unique_ports"]
-        .std()
-    )
-
-    if np.isnan(sigma):
-        sigma = 0
-
-    return mu, sigma, port_counts
-
-# =====================================================
-# STEP 9 Z-SCORE THRESHOLDS
-# =====================================================
-
-def calculate_threshold(
-        mu,
-        sigma,
-        z_score):
-
-    return math.ceil(
-        mu + (z_score * sigma)
-    )
+def check(name, value, limit, passed):
+    status = "PASS" if passed else "FAIL"
+    print(f"[{status}] {name}: {value} (limit {limit})")
+    return {"check": name, "value": value, "limit": limit, "passed": passed}
 
 
-def calculate_false_positive_rate(
-        port_counts,
-        threshold):
-
-    flagged = (
-        port_counts["unique_ports"]
-        >= threshold
-    )
-
-    false_positives = flagged.sum()
-
-    total = len(flagged)
-
-    if total == 0:
-        return 0
-
-    return false_positives / total
-
-# =====================================================
-# MAIN PROGRAM
-# =====================================================
-
-def main():
-
-    Path("../results").mkdir(
-        exist_ok=True
-    )
-
-    print(
-        "\nLoading Zeek conn.log files..."
-    )
-
-    normal_df = clean_conn_dataframe(
-        load_conn_log(
-            NORMAL_CONN_LOG
-        )
-    )
-
-    monitoring_df = clean_conn_dataframe(
-        load_conn_log(
-            MONITOR_CONN_LOG
-        )
-    )
-
-    # ==========================================
-    # STEP 7 VALIDATION
-    # ==========================================
-
-    print(
-        "\n=============================="
-    )
-    print(
-        "STEP 7: DATASET VALIDATION"
-    )
-    print(
-        "=============================="
-    )
-
-    print_validation_report(
-        "Normal Traffic",
-        normal_df
-    )
-
-    print_validation_report(
-        "Monitoring Traffic",
-        monitoring_df
-    )
-
-    save_validation_report(
-        normal_df,
-        monitoring_df
-    )
-
-    # ==========================================
-    # STEP 8 BASELINE
-    # ==========================================
-
-    baseline_df = pd.concat(
-        [
-            normal_df,
-            monitoring_df
-        ],
-        ignore_index=True
-    )
-
-    mu, sigma, port_counts = (
-        calculate_baseline_statistics(
-            baseline_df
-        )
-    )
-
-    print("\n==============================")
-    print("STEP 8: BASELINE STATISTICS")
-    print("==============================")
-
-    print(
-        f"Mean (μ): {mu:.3f}"
-    )
-
-    print(
-        f"Std Dev (σ): {sigma:.3f}"
-    )
-
-    # ==========================================
-    # STEP 9 THRESHOLD TESTING
-    # ==========================================
-
-    print("\n==============================")
-    print("STEP 9: Z-SCORE TESTING")
-    print("==============================")
-
-    z_scores = [
-        2,
-        2.5,
-        3,
-        3.5
-    ]
-
+def validate_training_baseline(train_df):
     results = []
 
-    for z in z_scores:
+    # Normal traffic should complete handshakes (no SYN-scan-like host)
+    rate = calculate_handshake_rate(train_df)
+    results.append(check(
+        "handshake completion rate", round(rate, 4),
+        f">= {config.MIN_BASELINE_HANDSHAKE_RATE}",
+        rate >= config.MIN_BASELINE_HANDSHAKE_RATE))
 
-        threshold = calculate_threshold(
-            mu,
-            sigma,
-            z
-        )
+    
+    profile = build_host_port_profile(train_df)
+    trial_ids = sorted(train_df["trial"].unique())
+    half = len(trial_ids) // 2
+    first = train_df[train_df["trial"].isin(trial_ids[:half])]
+    second = train_df[train_df["trial"].isin(trial_ids[half:])]
+    mu1, sigma1 = calculate_baseline(analyze_trials(first, profile))
+    mu2, sigma2 = calculate_baseline(analyze_trials(second, profile))
+    print(f"First half:  mu = {mu1:.3f}, sigma = {sigma1:.3f}")
+    print(f"Second half: mu = {mu2:.3f}, sigma = {sigma2:.3f}")
 
-        fpr = calculate_false_positive_rate(
-            port_counts,
-            threshold
-        )
+    mu_drift = relative_drift(mu1, mu2)
+    sigma_drift = relative_drift(sigma1, sigma2)
+    results.append(check("mu drift between halves", round(mu_drift, 4),
+                         f"<= {config.MAX_BASELINE_MU_DRIFT}",
+                         mu_drift <= config.MAX_BASELINE_MU_DRIFT))
+    results.append(check("sigma drift between halves", round(sigma_drift, 4),
+                         f"<= {config.MAX_BASELINE_SIGMA_DRIFT}",
+                         sigma_drift <= config.MAX_BASELINE_SIGMA_DRIFT))
+    return results
 
-        print(
-            f"Z={z:<4} "
-            f"Threshold={threshold:<3} "
-            f"False Positive Rate={fpr:.4f}"
-        )
 
-        results.append(
-            {
-                "z_score": z,
-                "threshold": threshold,
-                "false_positive_rate": round(
-                    fpr,
-                    4
-                )
-            }
-        )
+def main():
+    config.RESULTS_DIR.mkdir(exist_ok=True)
 
-    results_df = pd.DataFrame(
-        results
-    )
+    print("\n-------------------------------------")
+    print("STEP 7: DATASET VALIDATION")
+    print("-------------------------------------")
 
-    results_df.to_csv(
-        BASELINE_OUTPUT,
-        index=False
-    )
+    normal_df = clean_conn_dataframe(load_conn_log(config.NORMAL_CONN_LOG))
+    monitoring_df = clean_conn_dataframe(load_conn_log(config.MONITOR_CONN_LOG))
 
-    print(
-        f"\nBaseline statistics saved:"
-    )
+    report = pd.DataFrame([
+        {"dataset": "normal", **print_validation_report("Normal Traffic", normal_df)},
+        {"dataset": "monitoring", **print_validation_report("Monitoring Traffic", monitoring_df)},
+    ])
+    report.to_csv(VALIDATION_OUTPUT, index=False)
+    print(f"\nValidation report saved: {VALIDATION_OUTPUT}")
 
-    print(
-        BASELINE_OUTPUT
-    )
+    print("\n-------------------------------")
+    print("STEP 8: TRAINING BASELINE CHECKS")
+    print("----------------------------------")
 
-    print(
-        "\nBaseline creation complete."
-    )
+    train_df = load_data(config.NORMAL_TRAINING)
+    checks = validate_training_baseline(train_df)
+    pd.DataFrame(checks).to_csv(BASELINE_OUTPUT, index=False)
+    print(f"\nBaseline checks saved: {BASELINE_OUTPUT}")
+
+    if all(c["passed"] for c in checks):
+        print("\nBaseline is representative: OK to learn mu/sigma from it.")
+    else:
+        print("\nWARNING: baseline failed a check; do not trust the Z-score "
+              "threshold until the training data is fixed.")
+    return all(c["passed"] for c in checks)
 
 
 if __name__ == "__main__":

@@ -1,32 +1,15 @@
-# volume_detector.py
+try:
+    from . import config
+except ImportError:
+    import config
 
-"""
-Traditional volume-based IDS.
-
-This detector does NOT examine:
-    - unique destination ports
-    - timing patterns
-    - handshake completion ratios
-
-Instead, it only checks whether a host generates
-a sufficiently large number of connections within
-the observation window.
-
-This serves as the comparison baseline for Step 16:
-"with vs without the security mechanism."
-"""
-
-VOLUME_THRESHOLD = 50
+VOLUME_THRESHOLD = config.VOLUME_THRESHOLD   # set in config.py
 
 
 def evaluate_volume_attacks(
     trials,
     volume_threshold=VOLUME_THRESHOLD
 ):
-    """
-    Evaluate attack trials using only
-    a simple traffic volume threshold.
-    """
 
     tp = 0
     fn = 0
@@ -59,10 +42,6 @@ def evaluate_volume_benign(
     trials,
     volume_threshold=VOLUME_THRESHOLD
 ):
-    """
-    Evaluate normal or monitoring traffic
-    using only connection volume.
-    """
 
     fp = 0
     tn = 0
@@ -95,11 +74,6 @@ def evaluate_volume_dataset(
     trials,
     volume_threshold=VOLUME_THRESHOLD
 ):
-    """
-    Utility function used for reporting.
-
-    Returns per-trial statistics for CSV output.
-    """
 
     results = []
 

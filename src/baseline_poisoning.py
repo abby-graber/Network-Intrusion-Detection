@@ -1,19 +1,19 @@
 import pandas as pd
 
-from evaluation import (
-    RESULTS,
-    load_data,
-    analyze_trials,
-    calculate_baseline,
-    calculate_threshold
-)
+try:
+    from . import config
+    from .evaluation import (RESULTS, load_data, analyze_trials,
+                             calculate_baseline, calculate_threshold)
+    from .traffic_analyzer import build_host_port_profile
+    from .detection_params import load_detection_params
+except ImportError:
+    import config
+    from evaluation import (RESULTS, load_data, analyze_trials,
+                            calculate_baseline, calculate_threshold)
+    from traffic_analyzer import build_host_port_profile
+    from detection_params import load_detection_params
 
-from traffic_analyzer import (
-    build_host_port_profile
-)
-
-Z_THRESHOLD = 3.0
-POISON_LEVELS = [0.10, 0.25, 0.50]
+POISON_LEVELS = config.POISON_LEVELS
 
 
 def detection_rate(scan_trials, threshold):
@@ -35,12 +35,13 @@ def main():
 
     RESULTS.mkdir(exist_ok=True)
 
-    # =====================================================
-    # CLEAN BASELINE
-    # =====================================================
+    
+    Z_THRESHOLD = load_detection_params()["z"]
+    print(f"Z threshold: {Z_THRESHOLD}")
 
+   #Clean Baseline
     normal_train = load_data(
-        "training/normal_training.csv"
+        config.NORMAL_TRAINING
     )
 
     normal_profile = build_host_port_profile(
@@ -68,12 +69,10 @@ def main():
     print(f"Std Dev:   {clean_sigma:.3f}")
     print(f"Threshold: {clean_threshold}")
 
-    # =====================================================
+    
     # LOAD ATTACK DATA
-    # =====================================================
-
     scan_data = load_data(
-        "testing/port_scan/port_scan_test.csv"
+        config.SCAN_TEST
     )
 
     scan_trials = analyze_trials(
@@ -81,9 +80,7 @@ def main():
         normal_profile
     )
 
-    # =====================================================
-    # CLEAN DETECTION RATE
-    # =====================================================
+    
 
     clean_detected, clean_total, clean_rate = (
         detection_rate(
@@ -112,10 +109,8 @@ def main():
         }
     ]
 
-    # =====================================================
-    # TEST POISONING LEVELS
-    # =====================================================
 
+    # TEST POISONING LEVELS
     for level in POISON_LEVELS:
 
         poisoned_training = pd.concat(
@@ -123,7 +118,7 @@ def main():
                 normal_train,
                 scan_data.sample(
                     frac=level,
-                    random_state=42
+                    random_state=config.POISON_RANDOM_STATE
                 )
             ],
             ignore_index=True
@@ -199,10 +194,7 @@ def main():
             f"Detection Rate: {rate * 100:.2f}%"
         )
 
-    # =====================================================
-    # SAVE RESULTS
-    # =====================================================
-
+    
     baseline_df = pd.DataFrame(
         baseline_results
     )

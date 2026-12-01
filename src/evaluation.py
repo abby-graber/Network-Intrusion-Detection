@@ -1,24 +1,20 @@
 import math
 import numpy as np
 import pandas as pd
-from pathlib import Path
 
-from traffic_analyzer import (
-    analyze_traffic,
-    build_host_port_profile
-)
+try:
+    from . import config
+    from .traffic_analyzer import analyze_traffic, build_host_port_profile
+    from .volume_detector import evaluate_volume_attacks, evaluate_volume_benign
+except ImportError:
+    import config
+    from traffic_analyzer import analyze_traffic, build_host_port_profile
+    from volume_detector import evaluate_volume_attacks, evaluate_volume_benign
 
-from volume_detector import (
-    evaluate_volume_attacks,
-    evaluate_volume_benign,
-    VOLUME_THRESHOLD
-)
-
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
-RESULTS = ROOT / "results"
-
-Z_SCORES = [2.0, 2.5, 3.0, 3.5]
+DATA = config.DATA_DIR
+RESULTS = config.RESULTS_DIR
+Z_SCORES = config.Z_CANDIDATES
+VOLUME_THRESHOLD = config.VOLUME_THRESHOLD
 
 
 # Load datasets
@@ -143,33 +139,33 @@ def main():
 
     # Load training data
     normal_train = load_data(
-        "training/normal_training.csv"
+        config.NORMAL_TRAINING
     )
 
     monitor_train = load_data(
-        "training/monitoring_training.csv"
+        config.MONITOR_TRAINING
     )
 
     # Load calibration data
     normal_cal = load_data(
-        "calibration/normal_calibration.csv"
+        config.NORMAL_CALIBRATION
     )
 
     monitor_cal = load_data(
-        "calibration/monitoring_calibration.csv"
+        config.MONITOR_CALIBRATION
     )
 
     # Load independent test data
     normal_test = load_data(
-        "testing/normal/normal_test.csv"
+        config.NORMAL_TEST
     )
 
     monitor_test = load_data(
-        "testing/monitoring/monitoring_test.csv"
+        config.MONITOR_TEST
     )
 
     scan_test = load_data(
-        "testing/port_scan/port_scan_test.csv"
+        config.SCAN_TEST
     )
 
     # Build baseline profiles from training data only
@@ -190,7 +186,6 @@ def main():
         monitor_train, monitor_profile
     )
 
-    # Calculate role-specific baselines
     normal_mu, normal_sigma = calculate_baseline(
         normal_training
     )
@@ -219,7 +214,7 @@ def main():
             "std_dev": monitor_sigma
         }
     ]).to_csv(
-        RESULTS / "evaluation_baselines.csv",
+        config.BASELINE_FILE,
         index=False
     )
 
@@ -240,10 +235,6 @@ def main():
             normal_mu, normal_sigma, z
         )
 
-        monitor_threshold = calculate_threshold(
-            monitor_mu, monitor_sigma, z
-        )
-
         nfp, ntn, nfpr = evaluate_benign(
             normal_calibration,
             normal_threshold
@@ -251,13 +242,12 @@ def main():
 
         mfp, mtn, mfpr = evaluate_benign(
             monitor_calibration,
-            monitor_threshold
+            normal_threshold     # the IDS uses ONE baseline for every host
         )
 
         calibration_results.append({
             "z_score": z,
-            "normal_threshold": normal_threshold,
-            "monitor_threshold": monitor_threshold,
+            "port_threshold": normal_threshold,
             "normal_fpr": nfpr * 100,
             "monitor_fpr": mfpr * 100,
             "overall_fpr":
@@ -277,10 +267,10 @@ def main():
     print("\n===== CALIBRATION RESULTS =====")
     print(calibration_df.to_string(index=False))
 
-    # Select smallest Z-score with FPR <= 5%
+    # Select the smallest Z-score whose calibration FPR meets the target
     eligible = calibration_df[
-        (calibration_df["normal_fpr"] <= 5) &
-        (calibration_df["monitor_fpr"] <= 5)
+        (calibration_df["normal_fpr"] <= config.MAX_CALIBRATION_FPR) &
+        (calibration_df["monitor_fpr"] <= config.MAX_CALIBRATION_FPR)
     ]
 
     if not eligible.empty:
@@ -295,7 +285,13 @@ def main():
             "calibration FPR targets."
         )
 
-    print(f"\nSelected Z-score: {selected_z}")
+    print(f"\nCalibrated Z-score: {selected_z}")
+
+    if config.Z_OVERRIDE is not None:
+        selected_z = float(config.Z_OVERRIDE)
+        print(f"Using manual override from config.Z_OVERRIDE: {selected_z}")
+
+    test_z_scores = sorted(set(Z_SCORES) | {selected_z})
 
     # Analyze independent test datasets
     normal_testing = analyze_trials(
@@ -314,14 +310,10 @@ def main():
 
     results = []
 
-    for z in Z_SCORES:
+    for z in test_z_scores:
 
         normal_threshold = calculate_threshold(
             normal_mu, normal_sigma, z
-        )
-
-        monitor_threshold = calculate_threshold(
-            monitor_mu, monitor_sigma, z
         )
 
         nfp, ntn, nfpr = evaluate_benign(
@@ -331,7 +323,7 @@ def main():
 
         mfp, mtn, mfpr = evaluate_benign(
             monitor_testing,
-            monitor_threshold
+            normal_threshold     # the IDS uses ONE baseline for every host
         )
 
         tp, fn, dr, alert_time = evaluate_attacks(
@@ -339,7 +331,6 @@ def main():
             normal_threshold
         )
 
-        # Traditional volume-based detector
         vtp, vfn, vdr = evaluate_volume_attacks(
             scan_testing,
             VOLUME_THRESHOLD
@@ -358,8 +349,7 @@ def main():
         results.append({
             "z_score": z,
             "selected": z == selected_z,
-            "normal_threshold": normal_threshold,
-            "monitor_threshold": monitor_threshold,
+            "port_threshold": normal_threshold,
             "true_positives": tp,
             "false_negatives": fn,
             "false_positives": nfp + mfp,
@@ -401,7 +391,7 @@ def main():
     results_df = pd.DataFrame(results)
 
     results_df.to_csv(
-        RESULTS / "evaluation_metrics.csv",
+        config.METRICS_FILE,
         index=False
     )
 

@@ -1,31 +1,27 @@
 import pandas as pd
 
-from evaluation import (
-    RESULTS,
-    load_data
-)
-
-from traffic_analyzer import (
-    analyze_traffic,
-    build_host_port_profile
-)
-
-from anomaly_detector import (
-    detect_anomalies,
-    assess
-)
+try:
+    from . import config
+    from .evaluation import RESULTS, load_data
+    from .traffic_analyzer import analyze_traffic, build_host_port_profile
+    from .anomaly_detector import detect_anomalies, assess
+    from .detection_params import load_detection_params
+except ImportError:
+    import config
+    from evaluation import RESULTS, load_data
+    from traffic_analyzer import analyze_traffic, build_host_port_profile
+    from anomaly_detector import detect_anomalies, assess
+    from detection_params import load_detection_params
 
 
 def main():
 
     RESULTS.mkdir(exist_ok=True)
 
-    # =====================================================
+    
     # TRAINING DATA
-    # =====================================================
-
     normal_train = load_data(
-        "training/normal_training.csv"
+        config.NORMAL_TRAINING
     )
 
     baseline_profile = (
@@ -34,12 +30,10 @@ def main():
         )
     )
 
-    # =====================================================
+   
     # MONITORING SERVER DATA
-    # =====================================================
-
     monitoring_test = load_data(
-        "testing/monitoring/monitoring_test.csv"
+        config.MONITOR_TEST
     )
 
     monitoring_windows = (
@@ -50,13 +44,12 @@ def main():
     )
 
     scored = detect_anomalies(
-        monitoring_windows
+        monitoring_windows,
+        load_detection_params()
     )
 
-    # =====================================================
+    
     # ANALYZE EACH WINDOW
-    # =====================================================
-
     analysis_rows = []
 
     for _, row in scored.iterrows():
@@ -122,10 +115,6 @@ def main():
         index=False
     )
 
-    # =====================================================
-    # SUMMARY METRICS
-    # =====================================================
-
     total_windows = len(analysis_df)
 
     anomaly_windows = (
@@ -183,10 +172,8 @@ def main():
         index=False
     )
 
-    # =====================================================
+    
     # CONSOLE OUTPUT
-    # =====================================================
-
     print(
         "\n===== MONITORING SERVER ANALYSIS ====="
     )

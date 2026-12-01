@@ -1,4 +1,3 @@
-# Run from the project folder:  pytest -v   (or: python test_traffic_analyzer.py)
 from src.traffic_analyzer import (
     SlidingWindow, load_connections, analyze_traffic, build_host_port_profile,
     classify_handshake, NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG)
@@ -54,6 +53,30 @@ def test_handshake_classification():
     assert classify_handshake({"proto": "tcp", "conn_state": "REJ", "history": "Sr"}) == "rejected"
     assert classify_handshake({"proto": "TCP", "conn_state": "S0", "history": "S"}) == "incomplete"
     assert classify_handshake({"proto": "udp", "conn_state": "S0", "history": "D"}) == "n/a"
+
+# deterministic data
+from src import config
+from src.detection_params import load_detection_params
+from src.generate_evaluation_data import generate_benign, generate_scan
+
+
+def test_params_are_learned_not_typed():
+    """mu/sigma must match what evaluation.py learned from training data."""
+    import pandas as pd
+    p = load_detection_params()
+    learned = pd.read_csv(config.BASELINE_FILE)
+    normal = learned[learned["role"] == "normal"].iloc[0]
+    assert p["mu"] == normal["mean"] and p["sigma"] == normal["std_dev"]
+    assert p["sigma"] > 0
+    assert p["z"] in config.Z_CANDIDATES or p["z"] == config.Z_OVERRIDE
+
+
+def test_generators_are_deterministic():
+    seed = config.DATASET_SEEDS["normal_training"]
+    a = generate_benign(seed, "normal", 5)
+    b = generate_benign(seed, "normal", 5)
+    assert a.equals(b)
+    assert generate_scan(7, 5).equals(generate_scan(7, 5))
 
 
 if __name__ == "__main__":

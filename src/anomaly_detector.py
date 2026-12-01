@@ -1,28 +1,30 @@
 import math
 
-# =====================================================
-# Z-SCORE ANOMALY DETECTION
-# =====================================================
-
-# Initial values from the proposal. The current normal dataset has
-# only one 5-minute window (sigma = 0), so we use these for now.
-MU = 4.0
-SIGMA = 1.5
-Z_THRESHOLD = 3.0
+try:
+    from . import config
+    from .detection_params import load_detection_params
+except ImportError:
+    import config
+    from detection_params import load_detection_params
 
 
-def calculate_z_score(x, mu=MU, sigma=SIGMA):
-    """Z = (x - mu) / sigma"""
+# Z-SCORE Anomaly Detection
+def calculate_z_score(x, mu, sigma):
+    if sigma <= 0:
+        raise ValueError("sigma must be positive to compute a Z-score")
     return (x - mu) / sigma
 
 
-def port_threshold(mu=MU, sigma=SIGMA, z=Z_THRESHOLD):
-    """T = mu + Z*sigma, rounded up -> 4 + 3(1.5) = 8.5 -> 9 ports"""
+def port_threshold(mu, sigma, z):
     return math.ceil(mu + z * sigma)
 
 
-def detect_anomalies(windows_df, mu=MU, sigma=SIGMA, z_threshold=Z_THRESHOLD):
-    """Add a Z-score and an anomaly flag to every window snapshot."""
+def detect_anomalies(windows_df, params=None):
+    
+    if params is None:
+        params = load_detection_params()
+    mu, sigma, z_threshold = params["mu"], params["sigma"], params["z"]
+
     df = windows_df.copy()
     raw_z = df["unique_dst_ports"].apply(
         lambda x: calculate_z_score(x, mu, sigma))
@@ -32,10 +34,7 @@ def detect_anomalies(windows_df, mu=MU, sigma=SIGMA, z_threshold=Z_THRESHOLD):
 
 
 def assess(row):
-    """
-    Use the supporting indicators to describe an anomaly.
-    (They never cancel the Z-score alert; they only label it.)
-    """
+
     reasons = []
     if row["low_handshake"]:
         reasons.append("low TCP handshake completion")
@@ -46,14 +45,15 @@ def assess(row):
 
     if row["low_handshake"] or len(reasons) >= 2:
         return "LIKELY PORT SCAN", "HIGH", reasons
-    if row["handshake_ratio"] is not None and row["handshake_ratio"] >= 0.9:
+    if (row["handshake_ratio"] is not None
+            and row["handshake_ratio"] >= config.LEGIT_HANDSHAKE_RATIO):
         return "POSSIBLE LEGITIMATE SCANNER (e.g. monitoring server)", "LOW", reasons
     return "SUSPICIOUS ACTIVITY DETECTED", "MEDIUM", reasons
 
 
 if __name__ == "__main__":
-    # Worked example from the guide: 10 ports -> Z = 4 -> alert
-    z = calculate_z_score(10)
-    print(f"x=10 -> Z = {z:.2f} -> {'ALERT' if z >= Z_THRESHOLD else 'normal'}")
-    for z in [2, 2.5, 3, 3.5]:
-        print(f"Z={z}: alert at >= {port_threshold(z=z)} ports")
+    p = load_detection_params()
+    print(f"Learned baseline: mu = {p['mu']:.3f}, sigma = {p['sigma']:.3f}")
+    print(f"Z threshold: {p['z']} ({p['source']})")
+    for z in config.Z_CANDIDATES:
+        print(f"Z={z}: alert at >= {port_threshold(p['mu'], p['sigma'], z)} ports")

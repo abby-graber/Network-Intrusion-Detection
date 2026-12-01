@@ -1,5 +1,4 @@
-z_score,threshold,false_positive_rate
-2.0,4,1.0
-2.5,4,1.0
-3.0,4,1.0
-3.5,4,1.0
+check,value,limit,passed
+handshake completion rate,1.0,>= 0.9,True
+mu drift between halves,0.0192,<= 0.25,True
+sigma drift between halves,0.1128,<= 0.25,True

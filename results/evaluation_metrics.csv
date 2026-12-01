@@ -1,5 +1,5 @@
-z_score,selected,normal_threshold,monitor_threshold,true_positives,false_negatives,false_positives,true_negatives,detection_rate,normal_fpr,monitor_fpr,overall_fpr,mean_time_to_alert
-2.0,True,7,9,47,3,0,100,94.0,0.0,0.0,0.0,12.0
-2.5,False,8,10,44,6,0,100,88.0,0.0,0.0,0.0,14.0
-3.0,False,9,10,41,9,0,100,82.0,0.0,0.0,0.0,16.0
-3.5,False,10,11,33,17,0,100,66.0,0.0,0.0,0.0,18.0
+z_score,selected,port_threshold,true_positives,false_negatives,false_positives,true_negatives,detection_rate,normal_fpr,monitor_fpr,overall_fpr,mean_time_to_alert
+2.0,False,7,47,3,18,82,94.0,0.0,36.0,18.0,12.0
+2.5,False,8,44,6,7,93,88.0,0.0,14.000000000000002,7.000000000000001,14.0
+3.0,True,9,41,9,0,100,82.0,0.0,0.0,0.0,16.0
+3.5,False,10,33,17,0,100,66.0,0.0,0.0,0.0,18.0

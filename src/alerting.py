@@ -1,29 +1,26 @@
-from pathlib import Path
 import pandas as pd
 
 try:
-    from .traffic_analyzer import (NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG,
-                                   WINDOW_SECONDS, load_connections,
-                                   build_host_port_profile, analyze_traffic)
-    from .anomaly_detector import detect_anomalies, assess, port_threshold, Z_THRESHOLD
+    from . import config
+    from .traffic_analyzer import load_connections, build_host_port_profile, analyze_traffic
+    from .anomaly_detector import detect_anomalies, assess, port_threshold
+    from .detection_params import load_detection_params
 except ImportError:
-    from traffic_analyzer import (NORMAL_CONN_LOG, MONITOR_CONN_LOG, SCAN_CONN_LOG,
-                                  WINDOW_SECONDS, load_connections,
-                                  build_host_port_profile, analyze_traffic)
-    from anomaly_detector import detect_anomalies, assess, port_threshold, Z_THRESHOLD
+    import config
+    from traffic_analyzer import load_connections, build_host_port_profile, analyze_traffic
+    from anomaly_detector import detect_anomalies, assess, port_threshold
+    from detection_params import load_detection_params
 
-ALERT_OUTPUT = Path(__file__).resolve().parent.parent / "results" / "detection_results.csv"
+ALERT_OUTPUT = config.RESULTS_DIR / "detection_results.csv"
 
-# =====================================================
+
 # ANOMALY ALERTS
-# =====================================================
-
 def print_alert(alert):
     print("====================================")
     print("NETWORK ANOMALY ALERT")
     print("====================================")
     print(f"Source IP: {alert['src_ip']}")
-    print(f"Observation Window: {WINDOW_SECONDS // 60} minutes")
+    print(f"Observation Window: {config.WINDOW_SECONDS // 60} minutes")
     print(f"Unique Destination Ports: {alert['unique_dst_ports']}")
     print(f"Calculated Z-Score: {alert['z_score']:.2f}")
     print(f"Severity: {alert['severity']}")
@@ -35,11 +32,6 @@ def print_alert(alert):
 
 
 def generate_alerts(scored_df, dataset_name):
-    """
-    One alert per host per episode: the first anomalous window raises
-    the alert; the host is re-armed only after it returns to normal.
-    (Otherwise one scan would create an alert for every probe.)
-    """
     alerts = []
     alerting_hosts = set()
 
@@ -75,7 +67,7 @@ def generate_alerts(scored_df, dataset_name):
 
 
 def save_alerts(alerts, path=ALERT_OUTPUT):
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(alerts, columns=[
         "dataset", "src_ip", "window_start", "window_end", "unique_dst_ports",
         "z_score", "severity", "assessment", "handshake_ratio", "interval_cv",
@@ -85,24 +77,23 @@ def save_alerts(alerts, path=ALERT_OUTPUT):
     print(f"Alerts saved: {path}")
 
 
-# =====================================================
-# RUN THE IDS ON ALL THREE DATASETS
-# =====================================================
-
 def main():
-    normal_df = load_connections(NORMAL_CONN_LOG)
+    params = load_detection_params()
+    normal_df = load_connections(config.NORMAL_CONN_LOG)
     profile = build_host_port_profile(normal_df)
 
-    print(f"Alert threshold: Z >= {Z_THRESHOLD} "
-          f"(>= {port_threshold()} unique ports in 5 minutes)\n")
+    print(f"Learned baseline: mu = {params['mu']:.3f}, sigma = {params['sigma']:.3f}")
+    print(f"Alert threshold: Z >= {params['z']} [{params['source']}] "
+          f"(>= {port_threshold(params['mu'], params['sigma'], params['z'])} "
+          f"unique ports in {config.WINDOW_SECONDS // 60} minutes)\n")
 
     all_alerts = []
-    for name, path in [("normal", NORMAL_CONN_LOG),
-                       ("monitoring", MONITOR_CONN_LOG),
-                       ("port_scan", SCAN_CONN_LOG)]:
+    for name, path in [("normal", config.NORMAL_CONN_LOG),
+                       ("monitoring", config.MONITOR_CONN_LOG),
+                       ("port_scan", config.SCAN_CONN_LOG)]:
         print(f"---------- {name} ----------")
         windows = analyze_traffic(load_connections(path), profile)
-        scored = detect_anomalies(windows)
+        scored = detect_anomalies(windows, params)
         alerts = generate_alerts(scored, name)
         if not alerts:
             print(f"No alerts (max unique ports = {scored['unique_dst_ports'].max()})\n")
