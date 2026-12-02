@@ -69,35 +69,37 @@ zeek -r ../../../captures/wireshark/port_scan_traffic.pcap
 The .pcap files can be opened in Wireshark to inspect individual packets.
 
 ## Project Strcture:
-Network-Intrusion-Detection/
+```bash
+Network-Intrusion-Detection/  
 ├── src/
-│   ├── config.py                   # all settings
-│   ├── traffic_generator.py        # Scapy: normal, monitoring, low-and-slow scan pcaps
-│   ├── generate_evaluation_data.py # seeded train / calibration / test datasets
-│   ├── zeek_io.py                  # reads Zeek conn.log files
-│   ├── traffic_analyzer.py         # sliding window + supporting indicators
-│   ├── evaluation.py               # learns μ/σ, selects Z, evaluates, volume comparison
-│   ├── detection_params.py         # loads learned μ, σ, Z for the IDS
-│   ├── anomaly_detector.py         # Z-score detection + alert grading
-│   ├── alerting.py                 # runs the IDS, prints and saves alerts
-│   ├── baseline.py                 # baseline validation (PASS/FAIL)
-│   ├── volume_detector.py          # traditional volume-based IDS (failure case)
-│   ├── baseline_poisoning.py       # poisoning experiment (failure case)
-│   ├── monitoring_analysis.py      # monitoring-server false-positive analysis
-│   └── plot_results.py             # graphs
-├── data/
-│   ├── normal_traffic/zeek_logs/        # Zeek logs for the demo
-│   ├── monitoring_traffic/zeek_logs/
-│   ├── port_scan_traffic/zeek_logs/
-│   ├── training/  calibration/  testing/   # synthetic evaluation datasets
-├── captures/wireshark/             # .pcap files
-├── results/                        # CSV results + graphs/
-├── test_traffic_analyzer.py        # 8 tests
+│   ├── config.py                   # all settings  
+│   ├── traffic_generator.py        # Scapy: normal, monitoring, low-and-slow scan pcaps  
+│   ├── generate_evaluation_data.py # seeded train / calibration / test datasets  
+│   ├── zeek_io.py                  # reads Zeek conn.log files  
+│   ├── traffic_analyzer.py         # sliding window + supporting indicators  
+│   ├── evaluation.py               # learns μ/σ, selects Z, evaluates, volume comparison  
+│   ├── detection_params.py         # loads learned μ, σ, Z for the IDS  
+│   ├── anomaly_detector.py         # Z-score detection + alert grading  
+│   ├── alerting.py                 # runs the IDS, prints and saves alerts  
+│   ├── baseline.py                 # baseline validation (PASS/FAIL)  
+│   ├── volume_detector.py          # traditional volume-based IDS (failure case)  
+│   ├── baseline_poisoning.py       # poisoning experiment (failure case)  
+│   ├── monitoring_analysis.py      # monitoring-server false-positive analysis  
+│   └── plot_results.py             # graphs  
+├── data/  
+│   ├── normal_traffic/zeek_logs/        # Zeek logs for the demo  
+│   ├── monitoring_traffic/zeek_logs/  
+│   ├── port_scan_traffic/zeek_logs/  
+│   ├── training/  calibration/  testing/   # synthetic evaluation datasets  
+├── captures/wireshark/             # .pcap files  
+├── results/                        # CSV results + graphs/  
+├── test_traffic_analyzer.py        # 8 tests  
 └── requirements.txt
+```
 
 ## Limitations
-Evasion: an attacker who contacts at most 8 ports per 5-minute window stays below the Z = 3 threshold.
-Baseline poisoning: if attack traffic makes up a large share of the training data, the threshold rises and detection drops (42% at 50% poisoning).
-Synthetic data: the evaluation uses generated traffic. Real networks are noisier, so the baseline should be relearned and revalidated before deployment.
-Single baseline: every host is compared against the normal-client baseline. Busy legitimate scanners may raise alerts at lower Z values, which is why the supporting mechanisms grade alerts.
-Detection only: the IDS is passive. It alerts an analyst and does not block traffic.
+Evasion: an attacker who contacts at most 8 ports per 5-minute window stays below the Z = 3 threshold.  
+Baseline poisoning: if attack traffic makes up a large share of the training data, the threshold rises and detection drops (42% at 50% poisoning).  
+Synthetic data: the evaluation uses generated traffic. Real networks are noisier, so the baseline should be relearned and revalidated before deployment.  
+Single baseline: every host is compared against the normal-client baseline. Busy legitimate scanners may raise alerts at lower Z values, which is why the supporting mechanisms grade alerts.  
+Detection only: the IDS is passive. It alerts an analyst and does not block traffic.  
